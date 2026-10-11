@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Paste a draft, see every sentence as a bar by length, and hear its rhythm played back.">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Cadence Check</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
+<style>
+/* Layout: the score (one bar per sentence) runs full width on top like a line of music;
+   the draft and the reading of it sit side by side underneath. */
+:root {
+  --paper: #F2F4F1;
+  --panel: #FFFFFF;
+  --ink: #17231D;
+  --muted: #5C6B63;
+  --line: #CBD3CD;
+  --flag: #B4235F;
+  --s1: #9FD8C4; --s2: #4FB092; --s3: #1F7F68; --s4: #0E4A40;
+  --t1: #17231D; --t2: #0B1A14; --t3: #FFFFFF; --t4: #FFFFFF;
+  --btn: #17231D; --on-btn: #F2F4F1;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1613; --panel: #162019; --ink: #E3EAE5; --muted: #92A39A; --line: #2B3A32;
+    --flag: #FF7DB0;
+    --s1: #2C5A4E; --s2: #3E8C75; --s3: #63C2A4; --s4: #B9F0DC;
+    --t1: #E3EAE5; --t2: #FFFFFF; --t3: #0F1613; --t4: #0F1613;
+    --btn: #E3EAE5; --on-btn: #0F1613;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1613; --panel: #162019; --ink: #E3EAE5; --muted: #92A39A; --line: #2B3A32;
+  --flag: #FF7DB0;
+  --s1: #2C5A4E; --s2: #3E8C75; --s3: #63C2A4; --s4: #B9F0DC;
+  --t1: #E3EAE5; --t2: #FFFFFF; --t3: #0F1613; --t4: #0F1613;
+  --btn: #E3EAE5; --on-btn: #0F1613;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin-inline: auto; padding-inline: 20px; padding-block: 28px 48px; display: flex; flex-direction: column; gap: 24px; }
+.cap { font-family: var(--mono); font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 2.3rem; line-height: 1; margin: 0; }
+header p { margin: 0; font-family: var(--serif); font-style: italic; font-size: 1.2rem; color: var(--muted); }
+
+/* score */
+.score { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.play {
+  font: inherit; font-weight: 600; min-width: 92px;
+  background: var(--btn); color: var(--on-btn);
+  border: 0; border-radius: 4px; padding: 9px 18px; cursor: pointer;
+}
+.tempo { display: flex; align-items: center; gap: 8px; }
+.tempo input { width: 120px; accent-color: var(--s3); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-left: auto; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.legend i { width: 14px; height: 14px; border-radius: 2px; display: inline-block; }
+.roll { display: flex; flex-direction: column; gap: 10px; min-height: 30px; }
+.row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; }
+.row .cap { line-height: 30px; }
+.bars { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.bar {
+  height: 30px; max-width: 100%; min-width: 12px; padding: 0;
+  border: 0; border-bottom: 3px solid transparent; border-radius: 3px;
+  font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums;
+  cursor: pointer; overflow: hidden;
+  transition: transform 0.12s ease;
+}
+.bar.b1 { background: var(--s1); color: var(--t1); }
+.bar.b2 { background: var(--s2); color: var(--t2); }
+.bar.b3 { background: var(--s3); color: var(--t3); }
+.bar.b4 { background: var(--s4); color: var(--t4); }
+.bar.flat { border-bottom-color: var(--flag); }
+.bar.on { outline: 2px solid var(--ink); outline-offset: 1px; transform: translateY(-2px); }
+.now { margin: 0; font-family: var(--serif); font-size: 1.15rem; line-height: 1.4; min-height: 3.2em; max-width: 60rem; }
+.now.hint { color: var(--muted); font-style: italic; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--flag); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bar { transition: none; } .bar.on { transform: none; } }
+
+/* work area */
+.work { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.draft { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.draft-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.link { font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.links { display: flex; gap: 16px; }
+textarea {
+  width: 100%; min-height: 420px; resize: vertical;
+  font-family: var(--serif); font-size: 1.1rem; line-height: 1.55;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 16px;
+}
+.reading { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.verdict h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 2rem; line-height: 1.1; margin: 4px 0 6px; }
+.verdict p { margin: 0; max-width: 30rem; }
+dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; border-block: 1px solid var(--line); padding-block: 14px; }
+dl div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+dd { margin: 0; font-family: var(--mono); font-weight: 500; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.finds { display: flex; flex-direction: column; gap: 8px; }
+.finds ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.find {
+  font: inherit; text-align: left; width: 100%; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--flag);
+  border-radius: 4px; padding: 9px 12px; cursor: pointer;
+}
+.find b { font-weight: 600; }
+.none { margin: 0; color: var(--muted); }
+.foot { margin: 0; font-size: 13px; color: var(--muted); max-width: 44rem; }
+
+@media (max-width: 780px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  .legend { margin-left: 0; }
+  textarea { min-height: 280px; }
+  dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cadence Check</h1>
+    <p>Paste a draft. See the length of every sentence, then hear it.</p>
+  </header>
+
+  <section class="score" aria-label="Score">
+    <div class="controls">
+      <button class="play" id="play" type="button">Play</button>
+      <label class="tempo cap" for="tempo">Tempo <input id="tempo" type="range" min="200" max="700" step="20" value="400"></label>
+      <div class="legend" aria-label="Sentence length key">
+        <span><i style="background:var(--s1)"></i>1&ndash;6 words</span>
+        <span><i style="background:var(--s2)"></i>7&ndash;15</span>
+        <span><i style="background:var(--s3)"></i>16&ndash;29</span>
+        <span><i style="background:var(--s4)"></i>30+</span>
+        <span><i style="background:var(--flag);height:3px"></i>same length in a row</span>
+      </div>
+    </div>
+    <div class="roll" id="roll"></div>
+    <p class="now hint" id="now"></p>
+  </section>
+
+  <div class="work">
+    <section class="draft">
+      <div class="draft-head">
+        <label class="cap" for="text">Your draft</label>
+        <div class="links">
+          <button class="link" id="sample" type="button">Load the example</button>
+          <button class="link" id="clear" type="button">Clear</button>
+        </div>
+      </div>
+      <textarea id="text" spellcheck="true" placeholder="Paste or type your draft here."></textarea>
+      <span class="cap">Stays in this browser. Nothing is sent anywhere.</span>
+    </section>
+
+    <section class="reading" aria-live="polite">
+      <div class="verdict">
+        <span class="cap">Reading</span>
+        <h2 id="verdict"></h2>
+        <p id="verdict-text"></p>
+      </div>
+      <dl>
+        <div><dt class="cap">Sentences</dt><dd id="st-n">0</dd></div>
+        <div><dt class="cap">Words</dt><dd id="st-w">0</dd></div>
+        <div><dt class="cap">Average</dt><dd id="st-avg">0</dd></div>
+        <div><dt class="cap">Range</dt><dd id="st-range">0</dd></div>
+      </dl>
+      <div class="finds">
+        <span class="cap">Places to look</span>
+        <ul id="finds"></ul>
+        <p class="none" id="none" hidden>Nothing stands out.</p>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">How it counts: a run is three or more sentences in a row, each at least five words, within three words of each other. Runs stop at a paragraph break. A long sentence is 40 words or more. The reading compares how much sentence lengths spread against their average. These cut-offs are rules of thumb. Repetition on purpose is a legitimate choice, so treat each flag as a place to look, and decide by ear.</p>
+</div>
+
+<script>
+(function () {
+  var SAMPLE =
+    "The meeting started at nine on Monday morning. The team sat down around the long glass table. The manager opened her laptop and read the agenda. The first item was the launch date for spring. The second item was the budget for the quarter. Everyone nodded and wrote the numbers in their notes.\n\n" +
+    "Then the fire alarm went off. Nobody moved. For a few seconds the whole room held the same thought, which was that someone else would surely know whether this was a drill, a fault in the wiring, or the real thing. The manager closed her laptop. \"Stairs,\" she said. We took the stairs, all nine floors of them, and by the time we reached the car park the agenda had stopped mattering to anyone.";
+  var KEY = "cadence-check-draft";
+  var WORD = /[A-Za-z0-9À-ɏ]+(?:['’\-][A-Za-z0-9À-ɏ]+)*/g;
+  var ABBR = /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|etc|Inc|Ltd|Co|[A-Z])\.$/;
+  // C major pentatonic, high to low. Short sentences sit high, long ones low.
+  var SCALE = [523.25, 440, 392, 329.63, 293.66, 261.63, 220, 196, 164.81, 146.83, 130.81];
+  var HINT = "Press Play. Each word is a tick and each sentence is a note. Short sentences are high notes, long ones are low. Tap any bar to find that sentence in your draft.";
+
+  function $(id) { return document.getElementById(id); }
+  var ta = $("text"), roll = $("roll"), now = $("now"), playBtn = $("play"), tempo = $("tempo");
+  var sents = [], bars = [], selected = -1;
+
+  function parse(text) {
+    var out = [], lineRe = /[^\n]+/g, m, para = 0;
+    while ((m = lineRe.exec(text))) {
+      var line = m[0], base = m.index, before = out.length;
+      if (!line.trim()) continue;
+      var endRe = /[.!?…]+["'”’)\]]*(?=\s|$)/g, e, start = 0;
+      while ((e = endRe.exec(line))) {
+        var stop = e.index + e[0].length;
+        var next = line.slice(stop).replace(/^\s+/, "").charAt(0);
+        if (next && /[a-z]/.test(next)) continue;
+        if (next && e[0] === "." && ABBR.test(line.slice(start, stop))) continue;
+        add(out, line, base, start, stop, para);
+        start = stop;
+      }
+      if (line.slice(start).trim()) add(out, line, base, start, line.length, para);
+      if (out.length > before) para++;
+    }
+    return out;
+  }
+  function add(out, line, base, a, b, para) {
+    var seg = line.slice(a, b);
+    var lead = seg.length - seg.replace(/^\s+/, "").length;
+    var trail = seg.length - seg.replace(/\s+$/, "").length;
+    var s = seg.trim(), w = s.match(WORD);
+    if (!w) return;
+    out.push({ start: base + a + lead, end: base + b - trail, text: s, words: w.length, para: para, first: w[0].toLowerCase() });
+  }
+
+  function bucket(n) { return n <= 6 ? 1 : n <= 15 ? 2 : n <= 29 ? 3 : 4; }
+
+  function findings(s) {
+    var out = [], n = s.length, i = 0, j;
+    while (i < n) {
+      j = i; var mn = s[i].words, mx = s[i].words;
+      while (j + 1 < n && s[j + 1].para === s[i].para) {
+        var a = Math.min(mn, s[j + 1].words), b = Math.max(mx, s[j + 1].words);
+        if (b - a <= 3) { mn = a; mx = b; j++; } else break;
+      }
+      if (j - i + 1 >= 3 && mn >= 5) {
+        out.push({ from: i, to: j, flat: true, lead: "Sentences " + (i + 1) + "–" + (j + 1),
+          rest: " are all " + (mn === mx ? mn : mn + " to " + mx) + " words. Split one or join two to break the pattern." });
+        i = j + 1;
+      } else i++;
+    }
+    i = 0;
+    while (i < n) {
+      j = i;
+      while (j + 1 < n && s[j + 1].first === s[i].first) j++;
+      if (j - i + 1 >= 3) out.push({ from: i, to: j, lead: "Sentences " + (i + 1) + "–" + (j + 1),
+        rest: " all open with “" + s[i].text.match(WORD)[0] + "”." });
+      i = j + 1;
+    }
+    s.forEach(function (x, k) {
+      if (x.words >= 40) out.push({ from: k, to: k, lead: "Sentence " + (k + 1), rest: " runs " + x.words + " words. Check it still reads in one breath." });
+    });
+    if (n >= 8 && !s.some(function (x) { return x.words <= 6; }))
+      out.push({ from: 0, to: n - 1, lead: "No short sentences.", rest: " Nothing here is under 7 words. A short one gives the reader a rest." });
+    return out.sort(function (p, q) { return p.from - q.from; });
+  }
+
+  function analyse() {
+    stop();
+    sents = parse(ta.value);
+    selected = -1;
+    var n = sents.length, total = 0, mn = Infinity, mx = 0;
+    sents.forEach(function (x) { total += x.words; mn = Math.min(mn, x.words); mx = Math.max(mx, x.words); });
+    var mean = n ? total / n : 0;
+    var sd = n ? Math.sqrt(sents.reduce(function (acc, x) { return acc + Math.pow(x.words - mean, 2); }, 0) / n) : 0;
+    var cv = mean ? sd / mean : 0;
+
+    $("st-n").textContent = n;
+    $("st-w").textContent = total.toLocaleString("en-US");
+    $("st-avg").textContent = n ? mean.toFixed(1) : "0";
+    $("st-range").textContent = n ? mn + "–" + mx : "0";
+
+    var v, vt;
+    if (n < 4) { v = "Too short to read"; vt = "Add at least four sentences and the reading appears here."; }
+    else if (cv < 0.35) { v = "Flat"; vt = "Most sentences are close to the same length. After a few of those the ear stops noticing them."; }
+    else if (cv < 0.6) { v = "Steady"; vt = "There is some movement. A few very short or very long sentences would add contrast."; }
+    else { v = "Varied"; vt = "Short and long sentences trade places. That keeps a reader listening."; }
+    $("verdict").textContent = v;
+    $("verdict-text").textContent = vt;
+
+    var f = n >= 3 ? findings(sents) : [];
+    var flat = {};
+    f.forEach(function (x) { if (x.flat) for (var k = x.from; k <= x.to; k++) flat[k] = true; });
+
+    roll.textContent = ""; bars = [];
+    var row = null, lastPara = -1;
+    sents.forEach(function (x, k) {
+      if (x.para !== lastPara) {
+        var r = document.createElement("div"); r.className = "row";
+        var lab = document.createElement("span"); lab.className = "cap"; lab.textContent = "¶" + (x.para + 1);
+        row = document.createElement("div"); row.className = "bars";
+        r.appendChild(lab); r.appendChild(row); roll.appendChild(r); lastPara = x.para;
+      }
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "bar b" + bucket(x.words) + (flat[k] ? " flat" : "");
+      b.style.width = (x.words * 7) + "px";
+      b.setAttribute("aria-label", "Sentence " + (k + 1) + ", " + x.words + " words");
+      if (x.words >= 4) b.textContent = x.words;
+      b.addEventListener("click", function () { stop(); mark(k); jump(x.start, x.end); });
+      row.appendChild(b); bars.push(b);
+    });
+
+    var list = $("finds"); list.textContent = "";
+    f.forEach(function (x) {
+      var li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("b");
+      b.type = "button"; b.className = "find";
+      s.textContent = x.lead; b.appendChild(s); b.appendChild(document.createTextNode(x.rest));
+      b.addEventListener("click", function () { stop(); mark(x.from); jump(sents[x.from].start, sents[x.to].end); });
+      li.appendChild(b); list.appendChild(li);
+    });
+    $("none").hidden = f.length > 0 || n < 4;
+    showHint(n ? HINT : "Your score appears here, one bar per sentence.");
+    playBtn.disabled = !n;
+  }
+
+  function showHint(t) { now.textContent = t; now.classList.add("hint"); }
+  function mark(k) {
+    if (selected >= 0 && bars[selected]) bars[selected].classList.remove("on");
+    selected = k;
+    if (k >= 0 && bars[k]) {
+      bars[k].classList.add("on");
+      now.textContent = sents[k].text; now.classList.remove("hint");
+    }
+  }
+  function jump(a, b) {
+    try {
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(a, b);
+      ta.scrollTop = Math.max(0, (a / Math.max(1, ta.value.length)) * ta.scrollHeight - 80);
+    } catch (err) {}
+  }
+
+  /* sound */
+  var ctx = null, master = null, timer = null, playing = false, idx = 0;
+  function play() {
+    if (!sents.length) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      ctx = ctx || new AC();
+      if (ctx.resume) ctx.resume();
+      master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    } catch (err) { master = null; }
+    playing = true; idx = 0; playBtn.textContent = "Stop";
+    step();
+  }
+  function step() {
+    if (!playing) return;
+    if (idx >= sents.length) { stop(); return; }
+    var s = sents[idx], beat = 60 / Number(tempo.value), dur = s.words * beat;
+    if (master) {
+      var t = ctx.currentTime + 0.03;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "triangle"; o.frequency.value = SCALE[Math.min(SCALE.length - 1, Math.floor(s.words / 4))];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+      g.gain.setValueAtTime(0.4, t + Math.max(0.03, dur - 0.06));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.08);
+      for (var k = 0; k < s.words; k++) {
+        var c = ctx.createOscillator(), cg = ctx.createGain(), ct = t + k * beat;
+        c.type = "square"; c.frequency.value = 1400;
+        cg.gain.setValueAtTime(0.06, ct);
+        cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.03);
+        c.connect(cg); cg.connect(master); c.start(ct); c.stop(ct + 0.04);
+      }
+    }
+    mark(idx);
+    var rest = (sents[idx + 1] && sents[idx + 1].para !== s.para) ? 4 : 1.5;
+    timer = setTimeout(function () { idx++; step(); }, (dur + rest * beat) * 1000);
+  }
+  function stop() {
+    if (!playing) return;
+    playing = false; clearTimeout(timer); playBtn.textContent = "Play";
+    if (master) {
+      var m = master; master = null;
+      try { m.gain.setTargetAtTime(0, ctx.currentTime, 0.02); } catch (err) {}
+      setTimeout(function () { try { m.disconnect(); } catch (err) {} }, 250);
+    }
+  }
+
+  /* wiring */
+  var debounce = null;
+  ta.addEventListener("input", function () {
+    clearTimeout(debounce);
+    debounce = setTimeout(function () {
+      try { localStorage.setItem(KEY, ta.value); } catch (err) {}
+      analyse();
+    }, 150);
+  });
+  playBtn.addEventListener("click", function () { if (playing) stop(); else play(); });
+  $("sample").addEventListener("click", function () { ta.value = SAMPLE; save(); analyse(); });
+  $("clear").addEventListener("click", function () { ta.value = ""; save(); analyse(); ta.focus(); });
+  function save() { try { localStorage.setItem(KEY, ta.value); } catch (err) {} }
+
+  function start(data) {
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (err) {}
+    ta.value = (data && typeof data.text === "string") ? data.text : (saved || SAMPLE);
+    analyse();
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return { text: ta.value }; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
